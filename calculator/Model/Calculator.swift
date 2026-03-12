@@ -21,6 +21,9 @@ struct Calculator{
             case .multiplication:
                 return number * SecondNumber
             case .division:
+                if SecondNumber == 0{
+                    return .nan
+                }
                 return number / SecondNumber
             }
             
@@ -52,6 +55,9 @@ struct Calculator{
     
     //Computed Properties
     var displayText: String{
+        if let result = number, result.isNaN{
+            return "Not Applicable"
+        }
         return getNumberString(forNumber: number, withCommas: true)
     }
     
@@ -75,28 +81,42 @@ struct Calculator{
     mutating func setDigit(_ digit: Digit) {
         if containsDecimal && digit == .zero {
             carryingZeroCount += 1
-        } else if canAddDigit(digit) {
-            let numberString = getNumberString(forNumber: newNumber)
-            newNumber = Decimal(string: numberString.appending("\(digit.rawValue)"))
+            return
+        }
+        let numberString = getNumberString(forNumber: newNumber)
+        if numberString == "0" && digit != .zero && !carryingDecimal {
+            newNumber = Decimal(digit.rawValue)
+        } else {
+            newNumber = Decimal(string: numberString + "\(digit.rawValue)")
         }
     }
     
     mutating func setOperations(_ operation: ArithmeticOperation){
-        guard var number = newNumber ?? result else {return}
+        guard var number = newNumber ?? result else { return }
+
         if var existingExpression = expression {
             number = existingExpression.evaluate(with: number)
         }
-            expression = ArithmeticExpression(number: number, operation: operation)
-            newNumber = nil
+
+        expression = ArithmeticExpression(number: number, operation: operation)
+
+        // Start next number with 0
+        newNumber = 0
     }
     
     mutating func clear() {
-        newNumber = nil
-        carryingNegative = false
-        carryingDecimal = false
-        carryingZeroCount = 0
+        guard let number = newNumber else {return}
+        var numberString = getNumberString(forNumber: number)
         
-        pressedClear = true
+        numberString.removeLast()
+        
+        if numberString.isEmpty{
+            newNumber = nil
+        }
+        else{
+            newNumber = Decimal(string: numberString)
+        }
+
     }
     mutating func allClear(){
         newNumber = nil
@@ -141,6 +161,11 @@ struct Calculator{
     }
     mutating func setDecimal() {
         if containsDecimal { return }
+
+        if newNumber == nil {
+            newNumber = 0
+        }
+
         carryingDecimal = true
     }
     
